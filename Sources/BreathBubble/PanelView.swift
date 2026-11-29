@@ -5,6 +5,13 @@ import SwiftUI
 /// When the breathing clock started; the bubble and the panel's preview share it so they move together.
 let breathStart = Date()
 
+/// Whether the menu bar panel is on screen. The popover keeps its view alive after it closes,
+/// so the preview's animation clock must be told to stop, or it keeps redrawing at full frame rate.
+final class PanelState: ObservableObject {
+    static let shared = PanelState()
+    @Published var open = false
+}
+
 /// The panel that opens from the menu bar icon. Settings live in UserDefaults; the app watches them.
 struct PanelView: View {
     @AppStorage("shown") private var shown = true
@@ -214,9 +221,10 @@ struct PanelView: View {
 private struct Preview: View {
     let color: BubbleColor
     let pace: Pace
+    @ObservedObject private var panel = PanelState.shared
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !panel.open)) { context in
             let level = pace.level(at: context.date.timeIntervalSince(breathStart))
             ZStack {
                 Circle().strokeBorder(Color(nsColor: color.deep).opacity(0.5), lineWidth: 1.2)

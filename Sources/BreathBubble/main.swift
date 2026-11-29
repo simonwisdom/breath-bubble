@@ -8,7 +8,7 @@ final class FloatPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     private let defaults = UserDefaults.standard
     private var statusItem: NSStatusItem!
     private var panel: FloatPanel!
@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             button.target = self
         }
         popover.behavior = .transient
+        popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: PanelView())
         makePanel()
         applySettings()
@@ -104,6 +105,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             popover.contentViewController?.view.window?.makeKey()
         }
     }
+
+    func popoverWillShow(_ notification: Notification) { PanelState.shared.open = true }
+    func popoverDidClose(_ notification: Notification) { PanelState.shared.open = false }
 
     @objc private func settingsChanged() {
         DispatchQueue.main.async { self.applySettings() }
@@ -178,10 +182,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// The floating bubble breathes by itself (Core Animation), so the timer only needs to run fast
     /// while focus draws its frames; otherwise it keeps the sound and the ⌘ check up to date.
+    /// A rate of 0 stops the timer, for when there's no bubble, sound or focus to keep up to date.
     private func setTickRate(_ perSecond: Double) {
         guard perSecond != tickRate else { return }
         tickRate = perSecond
         timer?.invalidate()
+        timer = nil
+        guard perSecond > 0 else { return }
         timer = Timer(timeInterval: 1 / perSecond, repeats: true) { [weak self] _ in self?.tick() }
         timer!.tolerance = 0.2 / perSecond
         RunLoop.main.add(timer!, forMode: .common)
@@ -221,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         sound.followBreath = defaults.object(forKey: "followBreath") as? Bool ?? true
         sound.choose(defaults.string(forKey: "soundChoice") ?? "waves")
         if soundOn && visible { if !sound.isRunning { sound.start() } } else if sound.isRunning { sound.stop() }
-        setTickRate(focus.isActive ? 60 : sound.isRunning ? 30 : 10)
+        setTickRate(focus.isActive ? 60 : sound.isRunning ? 30 : floating ? 10 : 0)
     }
 }
 
