@@ -5,8 +5,7 @@ import SwiftUI
 /// When the breathing clock started; the bubble and the panel's preview share it so they move together.
 let breathStart = Date()
 
-/// Whether the menu bar panel is on screen. The popover keeps its view alive after it closes,
-/// so the preview's animation clock must be told to stop, or it keeps redrawing at full frame rate.
+/// Whether the menu bar panel is on screen, so the preview can restart its breathing each time it opens.
 final class PanelState: ObservableObject {
     static let shared = PanelState()
     @Published var open = false
@@ -217,24 +216,27 @@ struct PanelView: View {
     }
 }
 
-/// A small live copy of the bubble, breathing in time with the real one.
-private struct Preview: View {
+/// A small live copy of the bubble, breathing in time with the real one. It is the same view as the
+/// floating bubble, so Core Animation does the breathing and the panel costs almost nothing while open.
+private struct Preview: NSViewRepresentable {
     let color: BubbleColor
     let pace: Pace
     @ObservedObject private var panel = PanelState.shared
 
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !panel.open)) { context in
-            let level = pace.level(at: context.date.timeIntervalSince(breathStart))
-            ZStack {
-                Circle().strokeBorder(Color(nsColor: color.deep).opacity(0.5), lineWidth: 1.2)
-                Circle()
-                    .fill(RadialGradient(colors: [Color(nsColor: color.light), Color(nsColor: color.deep)],
-                                         center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: 26))
-                    .scaleEffect(0.35 + 0.6 * level)
-            }
+    func makeNSView(context: Context) -> BubbleView { BubbleView(frame: NSRect(x: 0, y: 0, width: 44, height: 44)) }
+
+    func updateNSView(_ view: BubbleView, context: Context) {
+        view.color = color
+        // Restarted on each opening too, so it's back in step after the Mac sleeps (which stops the clock).
+        let rhythm = pace.steps.map { "\($0)" }.joined(separator: " ") + (panel.open ? " open" : "")
+        if context.coordinator.rhythm != rhythm {
+            context.coordinator.rhythm = rhythm
+            view.breathe(pace, since: breathStart)
         }
     }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class Coordinator { var rhythm = "" }
 }
 
 /// One colour choice: a soft dot, with a ring when chosen.
