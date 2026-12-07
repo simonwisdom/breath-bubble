@@ -1,0 +1,13 @@
+#!/bin/bash
+# Ship this worktree's branch: build it, then push it to main on GitHub (github.com/simonwisdom/breath-bubble,
+# public). Run from a session's own worktree, only after Simon says ship:
+#   bin/ship           ship it
+#   bin/ship --check   everything up to the push (rebase, build), then stop
+# The common steps (refusals, lock, rebase, push, cleanup) are the shared ship in ~/.local/bin, from
+# ~/skywell/projects/skills/global/bin/ship; this file holds what is Breath Bubble's own. There is no
+# deploy: people build the app from the repo, and bin/build makes the local copy.
+
+SHIP_TEST="swift build -q"
+SHIP_HISTORY=clean   # public repo: each ship lands as one commit; its message is the newest commit message
+
+source "$HOME/.local/bin/ship"
